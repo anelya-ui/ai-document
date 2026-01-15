@@ -1,0 +1,21 @@
+{
+  "name": "@ai-sed/common",
+  "version": "1.0.0",
+  "description": "Общие утилиты и функции",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "jest"
+  },
+  "dependencies": {
+    "date-fns": "^3.0.6",
+    "lodash": "^4.17.21"
+  },
+  "devDependencies": {
+    "@types/lodash": "^4.14.202",
+    "typescript": "^5.3.3",
+    "jest": "^29.7.0"
+  }
+}

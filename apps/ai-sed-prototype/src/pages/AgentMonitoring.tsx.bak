@@ -1,0 +1,2696 @@
+import React, { useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Layout } from '../components/layout/Layout';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
+import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
+import TrendingUpOutlined from '@mui/icons-material/TrendingUpOutlined';
+import TrendingDownOutlined from '@mui/icons-material/TrendingDownOutlined';
+import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
+import ChatOutlined from '@mui/icons-material/ChatOutlined';
+import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
+import AccessTimeOutlined from '@mui/icons-material/AccessTimeOutlined';
+import SearchOutlined from '@mui/icons-material/SearchOutlined';
+import BarChartOutlined from '@mui/icons-material/BarChartOutlined';
+import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
+import ShieldOutlined from '@mui/icons-material/ShieldOutlined';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
+import { agents } from '../data/agents';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+
+export const AgentMonitoring: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<'monitoring' | 'routes' | 'popular' | 'logs' | 'config' | 'performance' | 'rules' | 'audit' | 'reports'>('monitoring');
+  const [auditActionFilter, setAuditActionFilter] = useState('all');
+  const [auditUserFilter, setAuditUserFilter] = useState('all');
+  const [auditDocTypeFilter, setAuditDocTypeFilter] = useState('all');
+  const [auditDate, setAuditDate] = useState('');
+
+  const agent = agents.find(a => a.id === Number(id));
+
+  if (!agent) {
+    return (
+      <Layout>
+        <div className="text-center py-12">
+          <p className="text-slate-500">Агент не найден</p>
+          <Button variant="outline" className="mt-4" onClick={() => navigate('/ai-agents')}>
+            Вернуться к списку
+          </Button>
+        </div>
+      </Layout>
+    );
+  }
+
+  // Mock data for monitoring - different for each agent
+  const metrics = agent?.id === 2
+    ? {
+        avgTime: { value: '2.1с', change: '-0.3с улучшение', direction: 'down' },
+        total: { value: '342', change: '+48 за сегодня', direction: 'up' },
+        relevance: { value: '87.3%', change: '+1.8% за неделю', direction: 'up' },
+        index: { value: '15.2K', change: '+247 за неделю', direction: 'up' },
+      }
+    : agent?.id === 3
+    ? {
+        active: { value: '24', change: '+3 за сегодня', direction: 'up' },
+        completed: { value: '156', change: '+18 к прошлой неделе', direction: 'up' },
+        avgTime: { value: '1.8д', change: '-0.3д улучшение', direction: 'down' },
+        escalations: { value: '3', change: '-2 за неделю', direction: 'down' },
+      }
+    : agent?.id === 4
+    ? {
+        checked: { value: '127', change: '+12', direction: 'up' },
+        violations: { value: '0', change: 'Отлично', direction: 'excellent' },
+        compliance: { value: '100%', change: 'Стабильно', direction: 'stable' },
+        expiring: { value: '8', change: 'В течение 30 дней', direction: 'warning' },
+      }
+    : {
+        accuracy: { value: '95.8%', change: '+2.3%', direction: 'up' },
+        processed: { value: '1,247', change: '+156 за сегодня', direction: 'up' },
+        avgTime: { value: '2.3с', change: '-0.4с улучшение', direction: 'down' },
+        errors: { value: '12', change: '3 за сегодня', direction: 'neutral' },
+      };
+
+  const recentDocuments = [
+    { id: '2024-456', name: 'Договор поставки №2024-456', type: 'Газпромнефть', action: 'Классифицирован автоматически', time: '2 минуты назад', status: 'success' },
+    { id: '789', name: 'Накладная №789', type: 'ТНК', action: 'OCR выполнен', time: '5 минут назад', status: 'success' },
+    { id: '1234', name: 'Счет на оплату №1234', type: 'Лукойл', action: 'Извлечены реквизиты', time: '12 минут назад', status: 'success' },
+    { id: '345', name: 'Акт №345', type: 'Роднеав А.', action: 'Требуется проверка', time: '18 минут назад', status: 'warning' },
+    { id: '567', name: 'Письмо входящее №567', type: 'Партнёр б', action: 'Низкое качество скана', time: '25 минут назад', status: 'error' },
+  ];
+
+  // Recent queries for RAG agent
+  const recentQueries = [
+    { id: 1, query: 'Найди все договоры с Газпромнефтью за 2024 год', time: '1.8с', docs: '15 документов найдено', relevance: '92%', ago: '2 минуты назад' },
+    { id: 2, query: 'Какие условия оплаты в договоре №2024-456?', time: '2.3с', docs: '1 документ', relevance: '95%', ago: '8 минут назад' },
+    { id: 3, query: 'Сравни цены в счетах от Лукойл за последние 6 месяцев', time: '3.1с', docs: '23 документов', relevance: '88%', ago: '15 минут назад' },
+    { id: 4, query: 'Какие документы требуют моего согласования?', time: '1.5с', docs: '8 документов', relevance: '98%', ago: '22 минуты назад' },
+    { id: 5, query: 'Составь краткое резюме договора поставки №789', time: '2.8с', docs: '1 документ', relevance: '91%', ago: '35 минут назад' },
+  ];
+
+  // Active routes for Routing agent (ID 3)
+  const activeRoutes = [
+    { id: 1, doc: 'Договор поставки №2024-456', type: 'Договор', stage: '3 из 5', time: '2 дня в процессе', approver: 'Газпромнефть', status: 'active' },
+    { id: 2, doc: 'Счет на оплату №1234', type: 'Счет', stage: '2 из 5', time: '1 день в процессе', approver: 'Лукойл', status: 'active' },
+    { id: 3, doc: 'Накладная №789', type: 'Накладная', stage: 'Все этапы пройдены', time: '1.5 дня', approver: 'ТНК', status: 'completed' },
+    { id: 4, doc: 'Акт выполненных работ №345', type: 'Акт', stage: '4 из 5', time: '3 дня в процессе', approver: 'Роднеав А', status: 'active' },
+    { id: 5, doc: 'Договор аренды №678', type: 'Договор', stage: 'Все этапы пройдены', time: '2.1 дня', approver: 'Контрагент Б', status: 'completed' },
+  ];
+
+  // All active routes with detailed stages (24 total)
+  const allActiveRoutes = [
+    {
+      id: 1,
+      doc: 'Договор поставки №2024-456',
+      company: 'Газпромнефть',
+      type: 'Договор',
+      time: '2.5 мин н',
+      currentStage: 3,
+      totalStages: 5,
+      progress: '2 дня в процессе',
+      status: 'active',
+      stages: [
+        { name: 'Инициатор', completed: true },
+        { name: 'Юрист', completed: true },
+        { name: 'Финдиректор', completed: false, current: true },
+        { name: 'Генеральный', completed: false },
+        { name: 'Подписание', completed: false },
+      ],
+    },
+    {
+      id: 2,
+      doc: 'Счет на оплату №1234',
+      company: 'Лукойл',
+      type: 'Счет',
+      time: '3.2 мин н',
+      currentStage: 2,
+      totalStages: 3,
+      progress: '1 день в процессе',
+      status: 'active',
+      stages: [
+        { name: 'Менеджер', completed: true },
+        { name: 'Бухгалтерия', completed: false, current: true },
+        { name: 'Оплата', completed: false },
+      ],
+    },
+    {
+      id: 3,
+      doc: 'Акт выполненных работ №345',
+      company: 'Подрядчик А',
+      type: 'Акт',
+      time: '8.7 мин н',
+      currentStage: 4,
+      totalStages: 5,
+      progress: '5 дней в процессе ⚠',
+      status: 'delayed',
+      stages: [
+        { name: 'Приемка', completed: true },
+        { name: 'Технадзор', completed: true },
+        { name: 'Отдел закупок', completed: true },
+        { name: 'Финдиректор', completed: false, current: true },
+        { name: 'Главбух', completed: false },
+        { name: 'Оплата', completed: false },
+      ],
+    },
+    {
+      id: 4,
+      doc: 'Спецификация №890',
+      company: 'ТНК',
+      type: 'Спецификация',
+      time: '15.3 мин н',
+      currentStage: 1,
+      totalStages: 4,
+      progress: '0.5 дней в процессе',
+      status: 'active',
+      stages: [
+        { name: 'Менеджер', completed: false, current: true },
+        { name: 'Юрист', completed: false },
+        { name: 'Коммерческий', completed: false },
+        { name: 'Генеральный', completed: false },
+      ],
+    },
+    {
+      id: 5,
+      doc: 'Договор аренды №678',
+      company: 'Арендодатель Б',
+      type: 'Договор',
+      time: '2.1 мес Р',
+      currentStage: 3,
+      totalStages: 5,
+      progress: '1.5 дней в процессе',
+      status: 'active',
+      stages: [
+        { name: 'Инициатор', completed: true },
+        { name: 'Юрист', completed: true },
+        { name: 'Коммерческий', completed: false, current: true },
+        { name: 'Финеректор', completed: false },
+        { name: 'Генеральный', completed: false },
+      ],
+    },
+  ];
+
+  // Popular queries for RAG agent
+  const popularQueries = [
+    { rank: 1, query: 'Найди все договоры с Газпромнефтью', count: 45, avgTime: '2.1с', relevance: '94%', category: 'Договоры' },
+    { rank: 2, query: 'Какие документы требуют моего согласования?', count: 38, avgTime: '1.5с', relevance: '98%', category: 'Документы' },
+    { rank: 3, query: 'Сравни цены в счетах от поставщика за 6 месяцев', count: 32, avgTime: '3.0с', relevance: '87%', category: 'Счета' },
+    { rank: 4, query: 'Какие условия оплаты в договоре №2024-456?', count: 28, avgTime: '1.8с', relevance: '96%', category: 'Договоры' },
+    { rank: 5, query: 'Составь краткое резюме договора поставки', count: 26, avgTime: '2.7с', relevance: '91%', category: 'Договоры' },
+    { rank: 6, query: 'Найди прецеденты по спорам с контрагентом', count: 21, avgTime: '3.5с', relevance: '83%', category: 'Документы' },
+    { rank: 7, query: 'Покажи все накладные от Лукойл за месяц', count: 19, avgTime: '2.3с', relevance: '89%', category: 'Документы' },
+    { rank: 8, query: 'Какие договоры истекают в этом месяце?', count: 17, avgTime: '2.0с', relevance: '95%', category: 'Договоры' },
+    { rank: 9, query: 'Сравни условия в разных договорах поставки', count: 15, avgTime: '3.8с', relevance: '85%', category: 'Договоры' },
+    { rank: 10, query: 'Найди все акты выполненных работ за квартал', count: 13, avgTime: '2.5с', relevance: '92%', category: 'Документы' },
+  ];
+
+  // Performance data for chart - different for each agent
+  const performanceData = agent?.id === 2
+    ? [
+        { day: 'Пн', queries: 42, successful: 40, errors: 2 },
+        { day: 'Вт', queries: 55, successful: 53, errors: 2 },
+        { day: 'Ср', queries: 48, successful: 46, errors: 2 },
+        { day: 'Чт', queries: 58, successful: 56, errors: 2 },
+        { day: 'Пт', queries: 52, successful: 50, errors: 2 },
+        { day: 'Сб', queries: 45, successful: 43, errors: 2 },
+        { day: 'Вс', queries: 50, successful: 48, errors: 2 },
+      ]
+    : agent?.id === 3
+    ? [
+        { day: 'Пн', active: 22, completed: 152, cancelled: 3, pending: 8 },
+        { day: 'Вт', active: 25, completed: 165, cancelled: 2, pending: 12 },
+        { day: 'Ср', active: 28, completed: 158, cancelled: 4, pending: 10 },
+        { day: 'Чт', active: 30, completed: 172, cancelled: 3, pending: 15 },
+        { day: 'Пт', active: 26, completed: 168, cancelled: 2, pending: 11 },
+        { day: 'Сб', active: 23, completed: 155, cancelled: 3, pending: 9 },
+        { day: 'Вс', active: 24, completed: 160, cancelled: 2, pending: 10 },
+      ]
+    : [
+        { day: 'Пн', documents: 165, accuracy: 94.2, avgTime: 2.5 },
+        { day: 'Вт', documents: 182, accuracy: 95.1, avgTime: 2.4 },
+        { day: 'Ср', documents: 178, accuracy: 95.8, avgTime: 2.3 },
+        { day: 'Чт', documents: 195, accuracy: 96.2, avgTime: 2.2 },
+        { day: 'Пт', documents: 210, accuracy: 95.5, avgTime: 2.3 },
+        { day: 'Сб', documents: 156, accuracy: 94.8, avgTime: 2.4 },
+        { day: 'Вс', documents: 161, accuracy: 95.8, avgTime: 2.3 },
+      ];
+
+  // Audit trail data
+  const auditData = [
+    { id: 1, time: '14.12.2024 15:34:22', user: 'Иванов И.И.', action: 'Согласовано', actionType: 'success', document: 'Договор №2024-456', details: 'Финансовый директор согласовал договор', ip: '192.168.1.45' },
+    { id: 2, time: '14.12.2024 15:28:15', user: 'Петрова А.С.', action: 'Изменено', actionType: 'warning', document: 'Счет №789', details: 'Изменена сумма: 450,000 → 475,000 сом', ip: '192.168.1.67' },
+    { id: 3, time: '14.12.2024 15:15:08', user: 'AI Document Agent', action: 'Создано', actionType: 'info', document: 'Накладная №1234', details: 'Автоматическая классификация и создание документа', ip: '10.0.0.15' },
+    { id: 4, time: '14.12.2024 14:52:33', user: 'Сидоров П.К.', action: 'Согласовано', actionType: 'success', document: 'Акт №567', details: 'Начальник юридического отдела согласовал акт', ip: '192.168.1.89' },
+    { id: 5, time: '14.12.2024 14:45:19', user: 'Козлова Е.В.', action: 'Отклонено', actionType: 'error', document: 'Договор №2024-455', details: 'Отклонено с комментарием: неверные реквизиты контрагента', ip: '192.168.1.102' },
+    { id: 6, time: '14.12.2024 14:18:56', user: 'Иванов И.И.', action: 'Создано', actionType: 'info', document: 'Счет №788', details: 'Создан новый счет на оплату: сумма 890,000 сом', ip: '192.168.1.45' },
+    { id: 7, time: '14.12.2024 14:05:12', user: 'AI Workflow Agent', action: 'Эскалация', actionType: 'warning', document: 'Договор №2024-453', details: 'Автоматическая эскалация при превышении SLA на 2 часа', ip: '10.0.0.18' },
+    { id: 8, time: '14.12.2024 14:05:12', user: 'Петрова А.С.', action: 'Согласовано', actionType: 'success', document: 'Спецификация №234', details: 'Коммерческий директор согласовал спецификацию', ip: '192.168.1.67' },
+    { id: 9, time: '14.12.2024 13:58:27', user: 'AI Compliance Agent', action: 'Проверка', actionType: 'warning', document: 'Договор №2024-456', details: 'Автоматическая валидация реквизитов - пройдена', ip: '10.0.0.22' },
+    { id: 10, time: '14.12.2024 13:42:09', user: 'Сидоров П.К.', action: 'Создано', actionType: 'info', document: 'Договор №2024-457', details: 'Создан договор поставки на сумму 2,100,000 сом', ip: '192.168.1.89' },
+    { id: 11, time: '14.12.2024 13:25:33', user: 'Козлова Е.В.', action: 'Изменено', actionType: 'warning', document: 'Накладная №1233', details: 'Обновлены данные о количестве товара', ip: '192.168.1.102' },
+    { id: 12, time: '14.12.2024 13:12:45', user: 'AI Integration Agent', action: 'Синхронизация', actionType: 'info', document: '47 документов', details: 'Успешная синхронизация справочника с 1С', ip: '10.0.0.25' },
+    { id: 13, time: '14.12.2024 12:58:19', user: 'Иванов И.И.', action: 'Согласовано', actionType: 'success', document: 'Счет №787', details: 'Финансовый директор согласовал счет', ip: '192.168.1.45' },
+    { id: 14, time: '14.12.2024 12:43:52', user: 'Петрова А.С.', action: 'Удалено', actionType: 'error', document: 'Черновик договора', details: 'Удален черновик (дубликат документа №2024-456)', ip: '192.168.1.67' },
+    { id: 15, time: '14.12.2024 12:28:07', user: 'AI Document Agent', action: 'Обработано', actionType: 'info', document: '15 документов', details: 'Автоматическая обработка входящих документов', ip: '10.0.0.15' },
+  ];
+
+  // Filter audit data
+  const filteredAuditData = auditData.filter(item => {
+    const actionMatch = auditActionFilter === 'all' || item.action === auditActionFilter;
+    const userMatch = auditUserFilter === 'all' || item.user === auditUserFilter;
+    const docTypeMatch = auditDocTypeFilter === 'all' || item.document.includes(auditDocTypeFilter);
+    return actionMatch && userMatch && docTypeMatch;
+  });
+
+  return (
+    <Layout hideHeader>
+      {/* Custom Header */}
+      <div className="bg-white border-b border-slate-200 -mx-8 -mt-8 px-8 py-4 mb-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <button
+              onClick={() => navigate('/ai-agents')}
+              className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center hover:bg-slate-200 transition-colors"
+            >
+              <ArrowBackOutlined sx={{ fontSize: 20 }} className="text-slate-700" />
+            </button>
+            <div
+              className="w-12 h-12 rounded-lg flex items-center justify-center text-white"
+              style={{ backgroundColor: agent.color }}
+            >
+              {agent.id === 2 ? (
+                <ChatOutlined sx={{ fontSize: 24 }} />
+              ) : agent.id === 3 ? (
+                <AccountTreeOutlined sx={{ fontSize: 24 }} />
+              ) : agent.id === 4 ? (
+                <ShieldOutlined sx={{ fontSize: 24 }} />
+              ) : (
+                <DescriptionOutlined sx={{ fontSize: 24 }} />
+              )}
+            </div>
+            <div>
+              <div className="flex items-center space-x-3 mb-1">
+                <h1 className="text-2xl font-bold text-slate-900">{agent.name}</h1>
+                {agent.status === 'active' && (
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                )}
+              </div>
+              <p className="text-sm text-slate-500">
+                AI Агенты  &gt;  {agent.name}  &gt;  Мониторинг
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-3">
+            <Button variant="outline" size="sm">
+              <FileDownloadOutlined sx={{ fontSize: 16 }} className="mr-2" />
+              Обновить
+            </Button>
+            <button className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center hover:bg-slate-200 transition-colors">
+              <span className="text-slate-700 text-sm font-medium">👤</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Metrics */}
+      <div className="grid grid-cols-4 gap-6 mb-6">
+        {agent?.id === 2 ? (
+          <>
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Среднее время ответа</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.avgTime.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingDownOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.avgTime.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Всего запросов</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.total.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingUpOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.total.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Релевантность</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.relevance.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingUpOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.relevance.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Индекс документов</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.index.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingUpOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.index.change}</span>
+              </div>
+            </Card>
+          </>
+        ) : agent?.id === 3 ? (
+          <>
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Активные маршруты</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.active.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingUpOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.active.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Завершено за неделю</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.completed.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingUpOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.completed.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Среднее время</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.avgTime.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingDownOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.avgTime.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Эскалации</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.escalations.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingDownOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.escalations.change}</span>
+              </div>
+            </Card>
+          </>
+        ) : agent?.id === 4 ? (
+          <>
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Проверено сегодня</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.checked.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingUpOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.checked.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Нарушений выявлено</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.violations.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <CheckCircleOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.violations.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Compliance Score</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.compliance.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingUpOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.compliance.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Истекающие договоры</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.expiring.value}</p>
+              <div className="flex items-center space-x-1 text-orange-600">
+                <AccessTimeOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.expiring.change}</span>
+              </div>
+            </Card>
+          </>
+        ) : (
+          <>
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Точность классификации</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.accuracy.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingUpOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.accuracy.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Обработано документов</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.processed.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingUpOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.processed.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Среднее время обработки</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.avgTime.value}</p>
+              <div className="flex items-center space-x-1 text-green-600">
+                <TrendingDownOutlined sx={{ fontSize: 16 }} />
+                <span className="text-xs font-medium">{metrics.avgTime.change}</span>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-xs font-medium text-slate-600 uppercase mb-2">Ошибки обработки</p>
+              <p className="text-3xl font-bold text-slate-900 mb-2">{metrics.errors.value}</p>
+              <div className="flex items-center space-x-1 text-slate-600">
+                <span className="text-xs font-medium">{metrics.errors.change}</span>
+              </div>
+            </Card>
+          </>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex items-center space-x-2 mb-6 border-b border-slate-200">
+        <button
+          onClick={() => setActiveTab('monitoring')}
+          className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+            activeTab === 'monitoring'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Мониторинг
+        </button>
+        {agent?.id === 3 && (
+          <button
+            onClick={() => setActiveTab('routes')}
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+              activeTab === 'routes'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Активные маршруты
+          </button>
+        )}
+        {agent?.id === 2 && (
+          <button
+            onClick={() => setActiveTab('popular')}
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+              activeTab === 'popular'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Популярные запросы
+          </button>
+        )}
+        {agent?.id === 4 && (
+          <>
+            <button
+              onClick={() => setActiveTab('rules')}
+              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === 'rules'
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Правила и политики
+            </button>
+            <button
+              onClick={() => setActiveTab('audit')}
+              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === 'audit'
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Аудит
+            </button>
+            <button
+              onClick={() => setActiveTab('reports')}
+              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === 'reports'
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Отчеты
+            </button>
+          </>
+        )}
+        {agent?.id !== 2 && agent?.id !== 3 && agent?.id !== 4 && (
+          <button
+            onClick={() => setActiveTab('logs')}
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+              activeTab === 'logs'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Логи активности
+          </button>
+        )}
+        {agent?.id !== 4 && (
+          <>
+            <button
+              onClick={() => setActiveTab('config')}
+              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === 'config'
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Конфигурация
+            </button>
+            <button
+              onClick={() => setActiveTab('performance')}
+              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === 'performance'
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Производительность
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Content */}
+      {activeTab === 'monitoring' ? (
+        agent?.id === 4 ? (
+          <div className="grid grid-cols-2 gap-6">
+          {/* Left Column - Automated Checks and Statistics */}
+          <div className="space-y-6">
+            {/* Automated Checks */}
+            <Card>
+              <h3 className="text-lg font-bold text-slate-900 mb-4">Автоматические проверки</h3>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between py-3 border-b border-slate-100">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                      <CheckCircleOutlined sx={{ fontSize: 18 }} className="text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Проверка реквизитов</p>
+                      <p className="text-xs text-slate-600">Все документы содержат обязательные поля</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-medium text-green-600">✓ Пройдено</span>
+                </div>
+
+                <div className="flex items-center justify-between py-3 border-b border-slate-100">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                      <CheckCircleOutlined sx={{ fontSize: 18 }} className="text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Валидация подписей</p>
+                      <p className="text-xs text-slate-600">127 документов с корректными ЭЦП</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-medium text-green-600">✓ Пройдено</span>
+                </div>
+
+                <div className="flex items-center justify-between py-3 border-b border-slate-100">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                      <CheckCircleOutlined sx={{ fontSize: 18 }} className="text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Контроль сроков</p>
+                      <p className="text-xs text-slate-600">Все документы согласованы в установленные сроки</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-medium text-green-600">✓ Пройдено</span>
+                </div>
+
+                <div className="flex items-center justify-between py-3">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                      <CheckCircleOutlined sx={{ fontSize: 18 }} className="text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Проверка дубликатов</p>
+                      <p className="text-xs text-slate-600">Повторяющиеся документы не обнаружены</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-medium text-green-600">✓ Пройдено</span>
+                </div>
+              </div>
+            </Card>
+
+            {/* Statistics */}
+            <Card>
+              <h3 className="text-lg font-bold text-slate-900 mb-4">Статистика проверок</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-slate-600 mb-1">Всего проверок за месяц</p>
+                  <p className="text-3xl font-bold text-slate-900">2,847</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-600 mb-1">Среднее время проверки</p>
+                  <p className="text-3xl font-bold text-slate-900">1.2с</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-600 mb-1">Успешных проверок</p>
+                  <p className="text-3xl font-bold text-green-600">100%</p>
+                </div>
+                <div className="border-2 border-blue-500 rounded-lg p-4 bg-blue-50 border-dashed">
+                  <p className="text-xs text-slate-600 mb-1">Автоматизация</p>
+                  <p className="text-3xl font-bold text-blue-600">95%</p>
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Right Column - Alerts and Compliance */}
+          <div className="space-y-6">
+            {/* Alerts */}
+            <Card>
+              <h3 className="text-lg font-bold text-slate-900 mb-4">Уведомления и алерты</h3>
+              <div className="space-y-3">
+                <div className="p-4 bg-blue-50 rounded-lg border-l-4 border-blue-500">
+                  <div className="flex items-start space-x-3">
+                    <InfoOutlined sx={{ fontSize: 20 }} className="text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-1">Истекает срок договора</p>
+                      <p className="text-xs text-slate-600 mb-2">
+                        Договор поставки №2024-123 с Газпромнефть истекает через 28 дней
+                      </p>
+                      <p className="text-xs text-blue-600 font-medium">2 часа назад</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-blue-50 rounded-lg border-l-4 border-blue-500">
+                  <div className="flex items-start space-x-3">
+                    <InfoOutlined sx={{ fontSize: 20 }} className="text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-1">Требуется продление лицензии</p>
+                      <p className="text-xs text-slate-600 mb-2">
+                        Лицензия на расходомер нефтепродуктов истекает 15.02.2025
+                      </p>
+                      <p className="text-xs text-blue-600 font-medium">5 часов назад</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-blue-50 rounded-lg border-l-4 border-blue-500">
+                  <div className="flex items-start space-x-3">
+                    <InfoOutlined sx={{ fontSize: 20 }} className="text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-1">Плановая проверка</p>
+                      <p className="text-xs text-slate-600 mb-2">
+                        Через 3 дня запланирована проверка всех договоров на Q4 2024
+                      </p>
+                      <p className="text-xs text-blue-600 font-medium">Вчера</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </Card>
+
+            {/* Compliance by Categories */}
+            <Card>
+              <h3 className="text-lg font-bold text-slate-900 mb-4">Compliance по категориям</h3>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                  <p className="text-sm text-slate-900">Договоры и контракты</p>
+                  <div className="flex items-center space-x-2">
+                    <CheckCircleOutlined sx={{ fontSize: 18 }} className="text-green-600" />
+                    <span className="text-sm font-semibold text-green-600">✓ Соответствует</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                  <p className="text-sm text-slate-900">Финансовые документы</p>
+                  <div className="flex items-center space-x-2">
+                    <CheckCircleOutlined sx={{ fontSize: 18 }} className="text-green-600" />
+                    <span className="text-sm font-semibold text-green-600">✓ Соответствует</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                  <p className="text-sm text-slate-900">Лицензии и разрешения</p>
+                  <div className="flex items-center space-x-2">
+                    <CheckCircleOutlined sx={{ fontSize: 18 }} className="text-green-600" />
+                    <span className="text-sm font-semibold text-green-600">✓ Соответствует</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                  <p className="text-sm text-slate-900">Товарно-транспортные накладные</p>
+                  <div className="flex items-center space-x-2">
+                    <CheckCircleOutlined sx={{ fontSize: 18 }} className="text-green-600" />
+                    <span className="text-sm font-semibold text-green-600">✓ Соответствует</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                  <p className="text-sm text-slate-900">Электронные подписи</p>
+                  <div className="flex items-center space-x-2">
+                    <CheckCircleOutlined sx={{ fontSize: 18 }} className="text-green-600" />
+                    <span className="text-sm font-semibold text-green-600">✓ Соответствует</span>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-6">
+          {/* Left Column - Chart */}
+          <div className="col-span-2">
+            <Card>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-bold text-slate-900">
+                  {agent?.id === 2 ? 'Запросы за 7 дней' : agent?.id === 3 ? 'Маршруты за 7 дней' : 'Производительность за 7 дней'}
+                </h3>
+                {agent?.id === 2 ? (
+                  <p className="text-xs text-slate-500">Линейный график: 40-60 запросов/день</p>
+                ) : agent?.id === 3 ? (
+                  <p className="text-xs text-slate-500">График активных и завершенных маршрутов<br/>Активные: 20-30 / Завершено: 150-180</p>
+                ) : (
+                  <div className="flex items-center space-x-4 text-xs">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-3 h-3 bg-blue-600 rounded"></div>
+                      <span className="text-slate-600">Документы</span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <div className="w-3 h-3 bg-green-600 rounded"></div>
+                      <span className="text-slate-600">Точность %</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <ResponsiveContainer width="100%" height={320}>
+                {agent?.id === 2 ? (
+                  <LineChart data={performanceData} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis
+                      dataKey="day"
+                      stroke="#64748B"
+                      style={{ fontSize: '12px' }}
+                    />
+                    <YAxis
+                      stroke="#64748B"
+                      style={{ fontSize: '12px' }}
+                      domain={[0, 60]}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#FFFFFF',
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="queries"
+                      stroke="#3B82F6"
+                      strokeWidth={2}
+                      dot={{ fill: '#3B82F6', r: 4 }}
+                      activeDot={{ r: 6 }}
+                      name="Запросы"
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="successful"
+                      stroke="#22C55E"
+                      strokeWidth={2}
+                      dot={{ fill: '#22C55E', r: 4 }}
+                      activeDot={{ r: 6 }}
+                      name="Успешные"
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="errors"
+                      stroke="#EF4444"
+                      strokeWidth={2}
+                      dot={{ fill: '#EF4444', r: 4 }}
+                      activeDot={{ r: 6 }}
+                      name="Ошибки"
+                    />
+                  </LineChart>
+                ) : agent?.id === 3 ? (
+                  <LineChart data={performanceData} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis
+                      dataKey="day"
+                      stroke="#64748B"
+                      style={{ fontSize: '12px' }}
+                    />
+                    <YAxis
+                      stroke="#64748B"
+                      style={{ fontSize: '12px' }}
+                      domain={[0, 180]}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#FFFFFF',
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="active"
+                      stroke="#3B82F6"
+                      strokeWidth={2}
+                      dot={{ fill: '#3B82F6', r: 4 }}
+                      activeDot={{ r: 6 }}
+                      name="Активные"
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="completed"
+                      stroke="#22C55E"
+                      strokeWidth={2}
+                      dot={{ fill: '#22C55E', r: 4 }}
+                      activeDot={{ r: 6 }}
+                      name="Завершено"
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="cancelled"
+                      stroke="#EF4444"
+                      strokeWidth={2}
+                      dot={{ fill: '#EF4444', r: 4 }}
+                      activeDot={{ r: 6 }}
+                      name="Отменено"
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="pending"
+                      stroke="#F59E0B"
+                      strokeWidth={2}
+                      dot={{ fill: '#F59E0B', r: 4 }}
+                      activeDot={{ r: 6 }}
+                      name="В ожидании"
+                    />
+                  </LineChart>
+                ) : (
+                  <LineChart data={performanceData} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis
+                      dataKey="day"
+                      stroke="#64748B"
+                      style={{ fontSize: '12px' }}
+                    />
+                    <YAxis
+                      yAxisId="left"
+                      stroke="#64748B"
+                      style={{ fontSize: '12px' }}
+                    />
+                    <YAxis
+                      yAxisId="right"
+                      orientation="right"
+                      domain={[90, 100]}
+                      stroke="#64748B"
+                      style={{ fontSize: '12px' }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#FFFFFF',
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Line
+                      yAxisId="left"
+                      type="monotone"
+                      dataKey="documents"
+                      stroke="#3B82F6"
+                      strokeWidth={2}
+                      dot={{ fill: '#3B82F6', r: 4 }}
+                      activeDot={{ r: 6 }}
+                      name="Обработано документов"
+                    />
+                    <Line
+                      yAxisId="right"
+                      type="monotone"
+                      dataKey="accuracy"
+                      stroke="#22C55E"
+                      strokeWidth={2}
+                      dot={{ fill: '#22C55E', r: 4 }}
+                      activeDot={{ r: 6 }}
+                      name="Точность (%)"
+                    />
+                  </LineChart>
+                )}
+              </ResponsiveContainer>
+              {agent?.id === 2 && (
+                <div className="flex items-center justify-center space-x-6 mt-4 text-xs">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-3 h-3 bg-blue-600 rounded-full"></div>
+                    <span className="text-slate-600">Запросы</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-3 h-3 bg-green-600 rounded-full"></div>
+                    <span className="text-slate-600">Успешные</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-3 h-3 bg-red-600 rounded-full"></div>
+                    <span className="text-slate-600">Ошибки</span>
+                  </div>
+                </div>
+              )}
+              {agent?.id === 3 && (
+                <div className="flex items-center justify-center space-x-6 mt-4 text-xs">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-3 h-3 bg-blue-600 rounded-full"></div>
+                    <span className="text-slate-600">Активные</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-3 h-3 bg-green-600 rounded-full"></div>
+                    <span className="text-slate-600">Завершено</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-3 h-3 bg-red-600 rounded-full"></div>
+                    <span className="text-slate-600">Отменено</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
+                    <span className="text-slate-600">В ожидании</span>
+                  </div>
+                </div>
+              )}
+            </Card>
+
+            {/* Recent Documents or Queries */}
+            <Card className="mt-6">
+              <h3 className="text-sm font-bold text-slate-900 mb-4">
+                {agent?.id === 2 ? 'Последние запросы' : agent?.id === 3 ? 'Активные маршруты (последние 5)' : 'Последние обработанные документы'}
+              </h3>
+              <div className="space-y-3">
+                {agent?.id === 2 ? (
+                  recentQueries.map((query) => (
+                    <div
+                      key={query.id}
+                      className="p-4 bg-slate-50 rounded-lg border-l-4 border-blue-600 hover:bg-slate-100 transition-colors"
+                    >
+                      <p className="text-sm font-semibold text-slate-900 mb-2">&quot;{query.query}&quot;</p>
+                      <p className="text-xs text-slate-600">
+                        {query.time} • {query.docs} • Релевантность {query.relevance} • {query.ago}
+                      </p>
+                    </div>
+                  ))
+                ) : agent?.id === 3 ? (
+                  activeRoutes.map((route) => (
+                    <div
+                      key={route.id}
+                      className="p-4 bg-slate-50 rounded-lg border-l-4 border-blue-600 hover:bg-slate-100 transition-colors"
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <p className="text-sm font-semibold text-slate-900">{route.doc}</p>
+                        <Badge variant={route.status === 'active' ? 'info' : 'success'}>
+                          {route.status === 'active' ? 'АКТИВНЫЙ' : 'ЗАВЕРШЕН'}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center space-x-3 text-xs text-slate-600">
+                        <span>📄 {route.type}</span>
+                        <span>👤 {route.stage}</span>
+                        <span>⏱ {route.time}</span>
+                        <span className="flex items-center space-x-1">
+                          <CheckCircleOutlined sx={{ fontSize: 12 }} className="text-green-600" />
+                          <span>{route.approver}</span>
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  recentDocuments.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="flex items-center justify-between p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"
+                    >
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold text-slate-900">{doc.name}</p>
+                        <p className="text-xs text-slate-600">{doc.type} • {doc.action} • {doc.time}</p>
+                      </div>
+                      <Badge
+                        variant={
+                          doc.status === 'success'
+                            ? 'success'
+                            : doc.status === 'warning'
+                            ? 'warning'
+                            : 'error'
+                        }
+                      >
+                        {doc.status === 'success' ? 'УСПЕШНО' : doc.status === 'warning' ? 'ПРОВЕРКА' : 'ОШИБКА'}
+                      </Badge>
+                    </div>
+                  ))
+                )}
+              </div>
+            </Card>
+          </div>
+
+          {/* Right Column - Quick Settings */}
+          <div>
+            <Card>
+              <h3 className="text-sm font-bold text-slate-900 mb-4">Быстрые настройки</h3>
+              <div className="space-y-4">
+                {agent?.id === 2 ? (
+                  <>
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">Семантический поиск</p>
+                        <p className="text-xs text-slate-600">Векторный поиск по документам</p>
+                      </div>
+                      <input type="checkbox" defaultChecked className="toggle-switch" />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">Генерация ответов</p>
+                        <p className="text-xs text-slate-600">LLM для формулировки ответов</p>
+                      </div>
+                      <input type="checkbox" defaultChecked className="toggle-switch" />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">Цитирование источников</p>
+                        <p className="text-xs text-slate-600">Ссылки на исходные документы</p>
+                      </div>
+                      <input type="checkbox" defaultChecked className="toggle-switch" />
+                    </div>
+                  </>
+                ) : agent?.id === 3 ? (
+                  <>
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">Авто-маршрутизация</p>
+                        <p className="text-xs text-slate-600">Выбор оптимального маршрута</p>
+                      </div>
+                      <input type="checkbox" defaultChecked className="toggle-switch" />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">Динамическая адаптация</p>
+                        <p className="text-xs text-slate-600">Изменение маршрута при необходимости</p>
+                      </div>
+                      <input type="checkbox" defaultChecked className="toggle-switch" />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">Авто-делегирование</p>
+                        <p className="text-xs text-slate-600">При отсутствии согласующего</p>
+                      </div>
+                      <input type="checkbox" defaultChecked className="toggle-switch" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">Автоматическая обработка</p>
+                        <p className="text-xs text-slate-600">Обрабатывать входящие документы автоматически</p>
+                      </div>
+                      <input type="checkbox" defaultChecked className="toggle-switch" />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">OCR для сканов</p>
+                        <p className="text-xs text-slate-600">Распознавание текста изображений</p>
+                      </div>
+                      <input type="checkbox" defaultChecked className="toggle-switch" />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">Умная классификация</p>
+                        <p className="text-xs text-slate-600">ML-модель для автоопределения типов</p>
+                      </div>
+                      <input type="checkbox" defaultChecked className="toggle-switch" />
+                    </div>
+                  </>
+                )}
+              </div>
+            </Card>
+          </div>
+        </div>
+        )
+      ) : null}
+
+      {activeTab === 'popular' && agent?.id === 2 && (
+        <Card>
+          <h3 className="text-lg font-bold text-slate-900 mb-6">ТОП-10 популярных запросов за неделю</h3>
+          <div className="space-y-4">
+            {popularQueries.map((item) => (
+              <div
+                key={item.rank}
+                className="flex items-start space-x-4 p-4 bg-slate-50 rounded-lg border-l-4 border-blue-600 hover:bg-slate-100 transition-colors"
+              >
+                {/* Rank Number */}
+                <div className="flex-shrink-0 w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg">
+                  {item.rank}
+                </div>
+
+                {/* Query Content */}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 mb-2">&quot;{item.query}&quot;</p>
+                  <div className="flex items-center space-x-4 text-xs text-slate-600">
+                    <div className="flex items-center space-x-1">
+                      <SearchOutlined sx={{ fontSize: 14 }} />
+                      <span>{item.count} запросов</span>
+                    </div>
+                    <div className="flex items-center space-x-1">
+                      <AccessTimeOutlined sx={{ fontSize: 14 }} />
+                      <span>Сред. {item.avgTime}</span>
+                    </div>
+                    <div className="flex items-center space-x-1 text-green-600">
+                      <CheckCircleOutlined sx={{ fontSize: 14 }} />
+                      <span>Релевантность {item.relevance}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Category Badge */}
+                <div className="flex-shrink-0">
+                  <Badge
+                    variant={
+                      item.category === 'Договоры'
+                        ? 'info'
+                        : item.category === 'Счета'
+                        ? 'success'
+                        : 'warning'
+                    }
+                  >
+                    {item.category}
+                  </Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {activeTab === 'routes' && agent?.id === 3 && (
+        <Card>
+          <h3 className="text-lg font-bold text-slate-900 mb-6">Все активные маршруты (24)</h3>
+          <div className="space-y-4">
+            {allActiveRoutes.map((route) => (
+              <div
+                key={route.id}
+                className="p-4 bg-white border border-slate-200 rounded-lg hover:shadow-md transition-shadow"
+              >
+                {/* Document Header */}
+                <div className="flex items-start justify-between mb-3">
+                  <div>
+                    <h4 className="text-base font-bold text-slate-900 mb-1">{route.doc}</h4>
+                    <p className="text-xs text-slate-600">
+                      {route.company} • {route.type} • {route.time}
+                    </p>
+                  </div>
+                  <Badge variant={route.status === 'active' ? 'info' : 'warning'}>
+                    {route.status === 'active' ? 'АКТИВНЫЙ' : 'ЗАДЕРЖКА'}
+                  </Badge>
+                </div>
+
+                {/* Progress Info */}
+                <p className="text-sm text-slate-700 mb-3">
+                  Этап {route.currentStage} из {route.totalStages} • {route.progress}
+                </p>
+
+                {/* Progress Bar */}
+                <div className="w-full bg-slate-200 rounded-full h-2 mb-4">
+                  <div
+                    className={`h-2 rounded-full ${route.status === 'delayed' ? 'bg-orange-500' : 'bg-blue-600'}`}
+                    style={{ width: `${(route.currentStage / route.totalStages) * 100}%` }}
+                  ></div>
+                </div>
+
+                {/* Stages */}
+                <div className="flex items-center space-x-2 flex-wrap gap-y-2">
+                  {route.stages.map((stage, idx) => (
+                    <button
+                      key={idx}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
+                        stage.completed
+                          ? 'bg-green-50 border-green-600 text-green-700'
+                          : stage.current
+                          ? 'bg-blue-50 border-blue-600 text-blue-700'
+                          : 'bg-slate-50 border-slate-300 text-slate-600'
+                      }`}
+                    >
+                      {stage.completed && '✓ '}
+                      {stage.current && '→ '}
+                      {stage.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {activeTab === 'logs' && (
+        <Card>
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-lg font-bold text-slate-900">Журнал активности агента</h3>
+            <Button variant="outline" size="sm">
+              <FileDownloadOutlined sx={{ fontSize: 16 }} className="mr-2" />
+              Экспорт
+            </Button>
+          </div>
+
+          <div className="space-y-4">
+            {/* Log Entry 1 */}
+            <div className="flex items-start space-x-4 pb-4 border-b border-slate-200">
+              <div className="text-sm text-slate-500 font-mono w-20 flex-shrink-0">14:32:15</div>
+              <div className="flex-1">
+                <h4 className="text-sm font-semibold text-slate-900 mb-1">Документ успешно обработан</h4>
+                <p className="text-xs text-slate-600 mb-2">
+                  Договор поставки №2024-456 • Газпромнефть • Классифицирован автоматически
+                </p>
+                <Badge variant="success">SUCCESS</Badge>
+              </div>
+            </div>
+
+            {/* Log Entry 2 */}
+            <div className="flex items-start space-x-4 pb-4 border-b border-slate-200">
+              <div className="text-sm text-slate-500 font-mono w-20 flex-shrink-0">14:28:42</div>
+              <div className="flex-1">
+                <h4 className="text-sm font-semibold text-slate-900 mb-1">OCR выполнен успешно</h4>
+                <p className="text-xs text-slate-600 mb-2">
+                  Накладная №789 • Распознано 98.5% текста • Извлечено 12 полей
+                </p>
+                <Badge variant="info">INFO</Badge>
+              </div>
+            </div>
+
+            {/* Log Entry 3 */}
+            <div className="flex items-start space-x-4 pb-4 border-b border-slate-200">
+              <div className="text-sm text-slate-500 font-mono w-20 flex-shrink-0">14:25:18</div>
+              <div className="flex-1">
+                <h4 className="text-sm font-semibold text-slate-900 mb-1">Предупреждение валидации</h4>
+                <p className="text-xs text-slate-600 mb-2">
+                  Счет №234 • Отсутствует ИНН контрагента • Требуется проверка
+                </p>
+                <Badge variant="warning">WARNING</Badge>
+              </div>
+            </div>
+
+            {/* Log Entry 4 */}
+            <div className="flex items-start space-x-4 pb-4 border-b border-slate-200">
+              <div className="text-sm text-slate-500 font-mono w-20 flex-shrink-0">14:22:03</div>
+              <div className="flex-1">
+                <h4 className="text-sm font-semibold text-slate-900 mb-1">Данные успешно извлечены</h4>
+                <p className="text-xs text-slate-600 mb-2">
+                  Акт №545 • Извлечены реквизиты, суммы и даты • Confidence 94.2%
+                </p>
+                <Badge variant="success">SUCCESS</Badge>
+              </div>
+            </div>
+
+            {/* Log Entry 5 */}
+            <div className="flex items-start space-x-4 pb-4 border-b border-slate-200">
+              <div className="text-sm text-slate-500 font-mono w-20 flex-shrink-0">14:18:37</div>
+              <div className="flex-1">
+                <h4 className="text-sm font-semibold text-slate-900 mb-1">Ошибка обработки документа</h4>
+                <p className="text-xs text-slate-600 mb-2">
+                  Письмо №567 • Низкое качество скана (разрешение 72 DPI) • OCR failed
+                </p>
+                <Badge variant="error">ERROR</Badge>
+              </div>
+            </div>
+
+            {/* Log Entry 6 */}
+            <div className="flex items-start space-x-4 pb-4 border-b border-slate-200">
+              <div className="text-sm text-slate-500 font-mono w-20 flex-shrink-0">14:15:22</div>
+              <div className="flex-1">
+                <h4 className="text-sm font-semibold text-slate-900 mb-1">Документ успешно обработан</h4>
+                <p className="text-xs text-slate-600 mb-2">
+                  Договор аренды №678 • Лукойл • Все поля заполнены автоматически
+                </p>
+                <Badge variant="success">SUCCESS</Badge>
+              </div>
+            </div>
+
+            {/* Log Entry 7 */}
+            <div className="flex items-start space-x-4 pb-4">
+              <div className="text-sm text-slate-500 font-mono w-20 flex-shrink-0">14:08:33</div>
+              <div className="flex-1">
+                <h4 className="text-sm font-semibold text-slate-900 mb-1">Модель классификации обновлена</h4>
+                <p className="text-xs text-slate-600 mb-2">
+                  Версия 2.61 → 2.6.2 • Точность улучшена на 0.3% • Категорий: 24
+                </p>
+                <Badge variant="info">INFO</Badge>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {activeTab === 'config' && (
+        <div className="grid grid-cols-2 gap-6">
+          {/* Left Column - Basic Settings */}
+          <Card>
+            <h3 className="text-lg font-bold text-slate-900 mb-6">Основные настройки</h3>
+            <div className="space-y-4">
+              {agent?.id === 2 ? (
+                <>
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Семантический поиск</p>
+                      <p className="text-xs text-slate-600">Векторный поиск по документам</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Генерация ответов</p>
+                      <p className="text-xs text-slate-600">LLM для формулировки ответов</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Цитирование источников</p>
+                      <p className="text-xs text-slate-600">Ссылки на исходные документы</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Graph RAG</p>
+                      <p className="text-xs text-slate-600">Поиск связей между документами</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Саммаризация</p>
+                      <p className="text-xs text-slate-600">Краткое изложение документов</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Контекстные подсказки</p>
+                      <p className="text-xs text-slate-600">Подсказки при создании документов</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+                </>
+              ) : agent?.id === 3 ? (
+                <>
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Авто-маршрутизация</p>
+                      <p className="text-xs text-slate-600">Выбор оптимального маршрута автоматически</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Динамическая адаптация</p>
+                      <p className="text-xs text-slate-600">Изменение маршрута при изменении условий</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Авто-делегирование</p>
+                      <p className="text-xs text-slate-600">При отсутствии согласующего лица</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Эскалация при SLA</p>
+                      <p className="text-xs text-slate-600">Уведомление руководителя до нарушения</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Самообучение</p>
+                      <p className="text-xs text-slate-600">ML-оптимизация на исторических данных</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Параллельное согласование</p>
+                      <p className="text-xs text-slate-600">Несколько согласующих одновременно</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Автоматическая обработка</p>
+                      <p className="text-xs text-slate-600">Обрабатывать входящие документы автоматически</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">OCR для сканов</p>
+                      <p className="text-xs text-slate-600">Распознавание текста на изображениях и PDF</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Умная классификация</p>
+                      <p className="text-xs text-slate-600">ML-модель для автоопределения типов документов</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Извлечение данных</p>
+                      <p className="text-xs text-slate-600">Автоматическое заполнение полей документа</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Валидация документов</p>
+                      <p className="text-xs text-slate-600">Проверка полноты и корректности данных</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Определение связей</p>
+                      <p className="text-xs text-slate-600">Поиск связанных документов в системе</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Распознавание печатей</p>
+                      <p className="text-xs text-slate-600">Детекция и верификация печатей и подписей</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Уведомления об ошибках</p>
+                      <p className="text-xs text-slate-600">Отправка уведомлений при сбоях обработки</p>
+                    </div>
+                    <input type="checkbox" defaultChecked className="toggle-switch" />
+                  </div>
+                </>
+              )}
+            </div>
+          </Card>
+
+          {/* Right Column - AI Models & Limits */}
+          <div className="space-y-6">
+            {/* AI Models Section */}
+            {agent?.id === 3 ? (
+              <Card>
+                <h3 className="text-lg font-bold text-slate-900 mb-4">Правила маршрутизации</h3>
+                <div className="space-y-4">
+                  {/* Rule 1 */}
+                  <div className="p-4 border border-slate-200 rounded-lg">
+                    <div className="flex items-start justify-between mb-2">
+                      <h4 className="text-sm font-bold text-slate-900">Договоры &gt; 10 млн ₽</h4>
+                      <Badge variant="success" size="sm">АКТИВНО</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">Обязательное согласование Генеральным директором</p>
+                    <div className="bg-slate-50 p-2 rounded text-xs text-slate-700 font-mono">
+                      IF сумма &gt; 10000000 THEN добавить_этап("Генеральный директор")
+                    </div>
+                  </div>
+
+                  {/* Rule 2 */}
+                  <div className="p-4 border border-slate-200 rounded-lg">
+                    <div className="flex items-start justify-between mb-2">
+                      <h4 className="text-sm font-bold text-slate-900">Новые контрагенты</h4>
+                      <Badge variant="success" size="sm">АКТИВНО</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">Проверка службой безопасности</p>
+                    <div className="bg-slate-50 p-2 rounded text-xs text-slate-700 font-mono">
+                      IF контрагент.новый == true THEN добавить_этап("Служба безопасности")
+                    </div>
+                  </div>
+
+                  {/* Rule 3 */}
+                  <div className="p-4 border border-slate-200 rounded-lg">
+                    <div className="flex items-start justify-between mb-2">
+                      <h4 className="text-sm font-bold text-slate-900">Срочные документы</h4>
+                      <Badge variant="success" size="sm">АКТИВНО</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">Сокращенный маршрут с уведомлениями</p>
+                    <div className="bg-slate-50 p-2 rounded text-xs text-slate-700 font-mono">
+                      IF приоритет == "срочно" THEN сократить_маршрут AND уведомить_всех()
+                    </div>
+                  </div>
+
+                  {/* Rule 4 */}
+                  <div className="p-4 border border-slate-200 rounded-lg">
+                    <div className="flex items-start justify-between mb-2">
+                      <h4 className="text-sm font-bold text-slate-900">Повторные договоры</h4>
+                      <Badge variant="success" size="sm">АКТИВНО</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">Упрощенное согласование для проверенных партнеров</p>
+                    <div className="bg-slate-50 p-2 rounded text-xs text-slate-700 font-mono">
+                      IF контрагент.история &gt; 5 AND оценка &gt;= 4 THEN упростить_маршрут()
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            ) : agent?.id === 2 ? (
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 mb-4">AI-модели RAG</h3>
+                <div className="space-y-4">
+                  {/* Embedding Model */}
+                  <Card className="bg-slate-50">
+                    <div className="flex items-start justify-between mb-3">
+                      <h4 className="text-sm font-bold text-slate-900">Embedding Model</h4>
+                      <Badge variant="success" size="sm">АКТИВНА</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">multilingual-e5-large</p>
+                    <div className="space-y-1 mb-4">
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Размерность:</span> 1024</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Языков:</span> Русский, Английский</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Документов:</span> 15,247 проиндексировано</p>
+                    </div>
+                    <Button variant="outline" size="sm" className="w-full">Переиндексировать</Button>
+                  </Card>
+
+                  {/* LLM for Generation */}
+                  <Card className="bg-slate-50">
+                    <div className="flex items-start justify-between mb-3">
+                      <h4 className="text-sm font-bold text-slate-900">LLM для генерации</h4>
+                      <Badge variant="success" size="sm">АКТИВНА</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">GPT-4 Turbo</p>
+                    <div className="space-y-1 mb-4">
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Контекст:</span> 128К токенов</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Temperature:</span> 0.3</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Запросов:</span> 342 за неделю</p>
+                    </div>
+                    <Button variant="outline" size="sm" className="w-full">Настроить</Button>
+                  </Card>
+
+                  {/* Vector Database */}
+                  <Card className="bg-slate-50">
+                    <div className="flex items-start justify-between mb-3">
+                      <h4 className="text-sm font-bold text-slate-900">Vector Database</h4>
+                      <Badge variant="success" size="sm">АКТИВНА</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">Pinecone</p>
+                    <div className="space-y-1 mb-4">
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Индекс:</span> production-v2</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Размер:</span> 2.4 ГБ</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Latency:</span> ~150ms</p>
+                    </div>
+                    <Button variant="outline" size="sm" className="w-full">Оптимизировать</Button>
+                  </Card>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 mb-4">AI-модели</h3>
+                <div className="space-y-4">
+                  {/* Classification Model */}
+                  <Card className="bg-slate-50">
+                    <div className="flex items-start justify-between mb-3">
+                      <h4 className="text-sm font-bold text-slate-900">Классификация документов</h4>
+                      <Badge variant="success" size="sm">АКТИВНА</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">v2.6.1 • обновлено 12.12.2024</p>
+                    <div className="space-y-1 mb-4">
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Точность:</span> 95.8%</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Категорий:</span> 24</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Обработано:</span> 1,247 документов</p>
+                    </div>
+                    <Button variant="outline" size="sm" className="w-full">Обновить модель</Button>
+                  </Card>
+
+                  {/* OCR Engine */}
+                  <Card className="bg-slate-50">
+                    <div className="flex items-start justify-between mb-3">
+                      <h4 className="text-sm font-bold text-slate-900">OCR Engine</h4>
+                      <Badge variant="success" size="sm">АКТИВНА</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">Tesseract + Custom Model</p>
+                    <div className="space-y-1 mb-4">
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Точность:</span> 98.2%</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Языки:</span> Русский, Английский</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">DPI мин.:</span> 150</p>
+                    </div>
+                    <Button variant="outline" size="sm" className="w-full">Настроить</Button>
+                  </Card>
+
+                  {/* Data Extraction */}
+                  <Card className="bg-slate-50">
+                    <div className="flex items-start justify-between mb-3">
+                      <h4 className="text-sm font-bold text-slate-900">Извлечение данных</h4>
+                      <Badge variant="success" size="sm">АКТИВНА</Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mb-3">v1.8.3 • NER Model</p>
+                    <div className="space-y-1 mb-4">
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Точность:</span> 92.5%</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Полей:</span> 45+ типов данных</p>
+                      <p className="text-xs text-slate-600"><span className="font-semibold">Confidence:</span> ≥85%</p>
+                    </div>
+                    <Button variant="outline" size="sm" className="w-full">Дообучить модель</Button>
+                  </Card>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'performance' && (
+        <div className="space-y-6">
+          {/* Top Section - System Metrics and Performance by Type */}
+          <div className="grid grid-cols-2 gap-6">
+            {/* Left - System Metrics */}
+            <Card>
+              <h3 className="text-lg font-bold text-slate-900 mb-6">Системные метрики</h3>
+              <div className="space-y-6">
+                {agent?.id === 2 ? (
+                  <>
+                    {/* Average Response Time */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Среднее время ответа</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">2.1с</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingDownOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">-0.3с за неделю</span>
+                      </div>
+                    </div>
+
+                    {/* Throughput */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Пропускная способность</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">160 зап/ч</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingUpOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">+20 за месяц</span>
+                      </div>
+                    </div>
+
+                    {/* GPU Usage */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Использование GPU</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">35%</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingUpOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">Оптимально</span>
+                      </div>
+                    </div>
+
+                    {/* Vector Search Latency */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Latency векторного поиска</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">150ms</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingDownOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">-20ms за неделю</span>
+                      </div>
+                    </div>
+                  </>
+                ) : agent?.id === 3 ? (
+                  <>
+                    {/* Average Approval Time */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Среднее время согласования</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">1.8 дня</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingDownOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">-0.3 дня за неделю</span>
+                      </div>
+                    </div>
+
+                    {/* Throughput */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Пропускная способность</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">22 док/день</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingUpOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">+3 доз/день</span>
+                      </div>
+                    </div>
+
+                    {/* Automation Coefficient */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Коэффициент автоматизации</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">87%</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingUpOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">+5% за месяц</span>
+                      </div>
+                    </div>
+
+                    {/* Time per Stage */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Время на этап</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">0.4 дня</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingDownOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">-0.1 дня оптимизация</span>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Average Processing Time */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Среднее время обработки</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">2.3с</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingDownOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">-0.4с за неделю (улучшение)</span>
+                      </div>
+                    </div>
+
+                    {/* Throughput */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Пропускная способность</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">450 док/ч</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingUpOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">+50 док/ч за месяц</span>
+                      </div>
+                    </div>
+
+                    {/* CPU Usage */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Использование CPU</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">42%</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingUpOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">Оптимальный уровень</span>
+                      </div>
+                    </div>
+
+                    {/* RAM Usage */}
+                    <div>
+                      <p className="text-xs text-slate-600 mb-2">Использование RAM</p>
+                      <p className="text-3xl font-bold text-slate-900 mb-1">3.2 ГБ</p>
+                      <div className="flex items-center space-x-1 text-green-600">
+                        <TrendingUpOutlined sx={{ fontSize: 14 }} />
+                        <span className="text-xs font-medium">Из 8 ГБ доступно</span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </Card>
+
+            {/* Right - Performance by Type */}
+            <Card>
+              <h3 className="text-lg font-bold text-slate-900 mb-6">
+                {agent?.id === 2 ? 'По типам запросов' : agent?.id === 3 ? 'По типам документов' : 'Производительность по типам'}
+              </h3>
+              <div className="space-y-5">
+                {agent?.id === 2 ? (
+                  <>
+                    {/* Document Search */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Поиск документов</p>
+                        <p className="text-sm font-semibold text-blue-600">1.8с</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '45%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Q&A */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Вопрос-ответ</p>
+                        <p className="text-sm font-semibold text-blue-600">2.5с</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '62.5%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Summarization */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Саммаризация</p>
+                        <p className="text-sm font-semibold text-blue-600">3.2с</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '80%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Comparison */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Сравнение</p>
+                        <p className="text-sm font-semibold text-blue-600">4.1с</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '100%' }}></div>
+                      </div>
+                    </div>
+                  </>
+                ) : agent?.id === 3 ? (
+                  <>
+                    {/* Contracts */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Договоры</p>
+                        <p className="text-sm font-semibold text-blue-600">2.3д</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '90%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Bills */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Счета</p>
+                        <p className="text-sm font-semibold text-blue-600">1.2д</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '60%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Invoices */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Накладные</p>
+                        <p className="text-sm font-semibold text-blue-600">0.8д</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '35%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Acts */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Акты</p>
+                        <p className="text-sm font-semibold text-blue-600">1.5д</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '70%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Specifications */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Спецификации</p>
+                        <p className="text-sm font-semibold text-blue-600">1.9д</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '80%' }}></div>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Contracts */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Договоры</p>
+                        <p className="text-sm font-semibold text-blue-600">3.2с</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '80%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Invoices */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Накладные</p>
+                        <p className="text-sm font-semibold text-blue-600">1.8с</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '45%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Bills */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Счета</p>
+                        <p className="text-sm font-semibold text-blue-600">1.5с</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '37.5%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Acts */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Акты</p>
+                        <p className="text-sm font-semibold text-blue-600">2.1с</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '52.5%' }}></div>
+                      </div>
+                    </div>
+
+                    {/* Letters */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm text-slate-700">Письма</p>
+                        <p className="text-sm font-semibold text-blue-600">0.9с</p>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2">
+                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '22.5%' }}></div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </Card>
+          </div>
+
+          {/* Bottom Section - Statistics */}
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 mb-4">
+              {agent?.id === 2 ? 'Качество и точность' : agent?.id === 3 ? 'Эффективность маршрутизации' : 'Статистика за последние 24 часа'}
+            </h3>
+            {agent?.id === 3 ? (
+              <div className="grid grid-cols-2 gap-6">
+                {/* Successful Routes */}
+                <Card className="border-l-4 border-green-500 bg-green-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center flex-shrink-0">
+                      <CheckCircleOutlined sx={{ fontSize: 20 }} className="text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">✅ Успешных маршрутов</p>
+                      <p className="text-3xl font-bold text-green-600 mb-2">92%</p>
+                      <p className="text-xs text-slate-600">156 из 170 завершены в срок</p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Auto-optimization */}
+                <Card className="border-l-4 border-blue-500 bg-blue-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0">
+                      <span className="text-white text-lg">⚡</span>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">⚡ Авто-оптимизация</p>
+                      <p className="text-3xl font-bold text-blue-600 mb-2">87%</p>
+                      <p className="text-xs text-slate-600">Маршруты адаптируются автоматически</p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* SLA Delays */}
+                <Card className="border-l-4 border-orange-500 bg-orange-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0">
+                      <span className="text-white text-lg">⏰</span>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">⏰ Задержки SLA</p>
+                      <p className="text-3xl font-bold text-orange-600 mb-2">8%</p>
+                      <p className="text-xs text-slate-600">14 документов превысили сроки</p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Route Accuracy */}
+                <Card className="border-l-4 border-green-500 bg-green-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center flex-shrink-0">
+                      <span className="text-white text-lg">🎯</span>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">🎯 Точность выбора маршрута</p>
+                      <p className="text-3xl font-bold text-green-600 mb-2">95%</p>
+                      <p className="text-xs text-slate-600">AI выбирает оптимальный маршрут</p>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            ) : agent?.id === 2 ? (
+              <div className="grid grid-cols-2 gap-6">
+                {/* Relevance */}
+                <Card className="border-l-4 border-green-500 bg-green-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center flex-shrink-0">
+                      <CheckCircleOutlined sx={{ fontSize: 20 }} className="text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">Релевантность ответов</p>
+                      <p className="text-3xl font-bold text-green-600 mb-2">87.3%</p>
+                      <p className="text-xs text-slate-600">По оценкам пользователей за 30 дней</p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Citation Accuracy */}
+                <Card className="border-l-4 border-green-500 bg-green-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center flex-shrink-0">
+                      <CheckCircleOutlined sx={{ fontSize: 20 }} className="text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">Точность цитирования</p>
+                      <p className="text-3xl font-bold text-green-600 mb-2">94.5%</p>
+                      <p className="text-xs text-slate-600">Корректные ссылки на источники</p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* No Results */}
+                <Card className="border-l-4 border-orange-500 bg-orange-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0">
+                      <span className="text-white text-xl font-bold">⚠</span>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">Запросы без результата</p>
+                      <p className="text-3xl font-bold text-orange-600 mb-2">8.2%</p>
+                      <p className="text-xs text-slate-600">Требуется расширение индекса</p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Satisfaction */}
+                <Card className="border-l-4 border-blue-500 bg-blue-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0">
+                      <BarChartOutlined sx={{ fontSize: 20 }} className="text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">Удовлетворенность</p>
+                      <p className="text-3xl font-bold text-blue-600 mb-2">92%</p>
+                      <p className="text-xs text-slate-600">Пользователи находят нужное</p>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-6">
+                {/* Critical Errors */}
+                <Card className="border-l-4 border-red-500 bg-red-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-3 h-3 bg-red-500 rounded-full mt-1 flex-shrink-0"></div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">Критические ошибки</p>
+                      <p className="text-3xl font-bold text-red-600 mb-2">12</p>
+                      <p className="text-xs text-slate-600">Основная проблема: низкое качество сканов (DPI &lt; 150)</p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Warnings */}
+                <Card className="border-l-4 border-orange-500 bg-orange-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-3 h-3 bg-orange-500 rounded-full mt-1 flex-shrink-0"></div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">Предупреждения</p>
+                      <p className="text-3xl font-bold text-orange-600 mb-2">34</p>
+                      <p className="text-xs text-slate-600">Отсутствующие реквизиты, низкая confidence (&lt; 85%)</p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Success Rate */}
+                <Card className="border-l-4 border-green-500 bg-green-50">
+                  <div className="flex items-start space-x-3">
+                    <div className="w-3 h-3 bg-green-500 rounded-full mt-1 flex-shrink-0"></div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 mb-2">Успешная обработка</p>
+                      <p className="text-3xl font-bold text-green-600 mb-2">96%</p>
+                      <p className="text-xs text-slate-600">1,201 из 1,247 документов обработано успешно без ошибок</p>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Rules and Policies Tab - Agent 4 only */}
+      {activeTab === 'rules' && agent?.id === 4 && (
+        <div className="space-y-6">
+          {/* Правила для документов */}
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 mb-4">Правила для документов</h3>
+            <div className="space-y-4">
+              {/* Rule 1 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Обязательные реквизиты</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Все входящие документы должны содержать: номер, дату, наименование контрагента, сумму (для финансовых документов)
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">Блокирующее</span></span>
+                      <span className="text-slate-600">Приоритет: <span className="font-semibold text-slate-900">Высокий</span></span>
+                      <span className="text-slate-600">Действие: <span className="font-semibold text-slate-900">Блокировать</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+
+              {/* Rule 2 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Проверка дубликатов</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Автоматическое определение повторяющихся документов по номеру и дате
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">Документация</span></span>
+                      <span className="text-slate-600">Приоритет: <span className="font-semibold text-slate-900">Средний</span></span>
+                      <span className="text-slate-600">Действие: <span className="font-semibold text-slate-900">Предупреждение</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+
+              {/* Rule 3 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Контроль суммы документа</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Документы на сумму свыше 1 000 000 сом требуют дополнительного согласования с генеральным директором
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">Лимит</span></span>
+                      <span className="text-slate-600">Порог: <span className="font-semibold text-slate-900">1,000,000 KGS</span></span>
+                      <span className="text-slate-600">Действие: <span className="font-semibold text-slate-900">Эскалация</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+            </div>
+          </div>
+
+          {/* Правила для электронной подписи */}
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 mb-4">Правила для электронной подписи</h3>
+            <div className="space-y-4">
+              {/* Rule 4 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Валидация сертификата ЭЦП</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Проверка действительности сертификата на Кыргызской Республики
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">Криптография</span></span>
+                      <span className="text-slate-600">Приоритет: <span className="font-semibold text-slate-900">Критический</span></span>
+                      <span className="text-slate-600">Действие: <span className="font-semibold text-slate-900">Блокировать</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+
+              {/* Rule 5 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Контроль срока действия ЭЦП</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Уведомление за 30 дней до истечения срока действия сертификата подписи
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">Мониторинг</span></span>
+                      <span className="text-slate-600">Период: <span className="font-semibold text-slate-900">30 дней</span></span>
+                      <span className="text-slate-600">Действие: <span className="font-semibold text-slate-900">Уведомить</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+            </div>
+          </div>
+
+          {/* Правила согласования */}
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 mb-4">Правила согласования</h3>
+            <div className="space-y-4">
+              {/* Rule 6 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Контроль сроков SLA</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Договоры должны быть согласованы в течение 3 рабочих дней, срочно - 1 день
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">SLA</span></span>
+                      <span className="text-slate-600">Критично: <span className="font-semibold text-slate-900">3 дня</span></span>
+                      <span className="text-slate-600">Срочно: <span className="font-semibold text-slate-900">1 день</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+
+              {/* Rule 7 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Обязательное согласование</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Финансовые документы требуют согласования финансового директора, юридические - юриста
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">Маршрутизация</span></span>
+                      <span className="text-slate-600">Приоритет: <span className="font-semibold text-slate-900">Высокий</span></span>
+                      <span className="text-slate-600">Действие: <span className="font-semibold text-slate-900">Блокировать</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+            </div>
+          </div>
+
+          {/* Правила для договоров */}
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 mb-4">Правила для договоров</h3>
+            <div className="space-y-4">
+              {/* Rule 8 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Мониторинг истечения сроков</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Уведомление о договорах, срок действия которых истекает в течение 30 дней
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">Мониторинг</span></span>
+                      <span className="text-slate-600">Период: <span className="font-semibold text-slate-900">30 дней</span></span>
+                      <span className="text-slate-600">Частота: <span className="font-semibold text-slate-900">Ежедневно</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+
+              {/* Rule 9 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Контроль существенных условий</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Проверка наличия всех существенных условий: предмет договора, цена, сроки, реквизиты сторон
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">Валидация</span></span>
+                      <span className="text-slate-600">Приоритет: <span className="font-semibold text-slate-900">Критический</span></span>
+                      <span className="text-slate-600">Действие: <span className="font-semibold text-slate-900">Блокировать</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+            </div>
+          </div>
+
+          {/* Правила аудита */}
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 mb-4">Правила аудита</h3>
+            <div className="space-y-4">
+              {/* Rule 10 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Полный audit trail</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      Запись всех действий с документами: создание, изменение, согласование, отклонение, удаление
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">Логирование</span></span>
+                      <span className="text-slate-600">Хранение: <span className="font-semibold text-slate-900">5 лет</span></span>
+                      <span className="text-slate-600">Детализация: <span className="font-semibold text-slate-900">Полная</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+
+              {/* Rule 11 */}
+              <Card className="border-l-4 border-blue-500">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Выявление аномалий</h4>
+                    <p className="text-xs text-slate-600 mb-3">
+                      ML-модель для определения нетипичных действий: массовое согласование, подозрительные суммы, необычное время
+                    </p>
+                    <div className="flex items-center space-x-4 text-xs">
+                      <span className="text-slate-600">Тип: <span className="font-semibold text-slate-900">AI-анализ</span></span>
+                      <span className="text-slate-600">Модель: <span className="font-semibold text-slate-900">Anomaly Detection</span></span>
+                      <span className="text-slate-600">Действие: <span className="font-semibold text-slate-900">Алерт</span></span>
+                    </div>
+                  </div>
+                  <input type="checkbox" defaultChecked className="toggle-switch flex-shrink-0 ml-4" />
+                </div>
+              </Card>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Audit Tab - Agent 4 only */}
+      {activeTab === 'audit' && agent?.id === 4 && (
+        <div className="space-y-6">
+          {/* Audit Trail Table */}
+          <div className="bg-white rounded-lg p-6">
+            <h3 className="text-lg font-bold text-slate-900 mb-6">История операций (Audit Trail)</h3>
+
+            {/* Filters */}
+            <div className="flex items-center space-x-4 mb-6">
+              <div className="relative">
+                <select
+                  value={auditActionFilter}
+                  onChange={(e) => setAuditActionFilter(e.target.value)}
+                  className="appearance-none px-4 py-2 pr-10 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="all">Все действия</option>
+                  <option value="Согласовано">Согласовано</option>
+                  <option value="Создано">Создано</option>
+                  <option value="Изменено">Изменено</option>
+                  <option value="Отклонено">Отклонено</option>
+                  <option value="Эскалация">Эскалация</option>
+                  <option value="Проверка">Проверка</option>
+                  <option value="Удалено">Удалено</option>
+                  <option value="Обработано">Обработано</option>
+                  <option value="Синхронизация">Синхронизация</option>
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+
+              <div className="relative">
+                <select
+                  value={auditUserFilter}
+                  onChange={(e) => setAuditUserFilter(e.target.value)}
+                  className="appearance-none px-4 py-2 pr-10 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="all">Все пользователи</option>
+                  <option value="Иванов И.И.">Иванов И.И.</option>
+                  <option value="Петрова А.С.">Петрова А.С.</option>
+                  <option value="Сидоров П.К.">Сидоров П.К.</option>
+                  <option value="Козлова Е.В.">Козлова Е.В.</option>
+                  <option value="AI Document Agent">AI Document Agent</option>
+                  <option value="AI Workflow Agent">AI Workflow Agent</option>
+                  <option value="AI Compliance Agent">AI Compliance Agent</option>
+                  <option value="AI Integration Agent">AI Integration Agent</option>
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+
+              <div className="relative">
+                <select
+                  value={auditDocTypeFilter}
+                  onChange={(e) => setAuditDocTypeFilter(e.target.value)}
+                  className="appearance-none px-4 py-2 pr-10 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="all">Все типы документов</option>
+                  <option value="Договор">Договоры</option>
+                  <option value="Счет">Счета</option>
+                  <option value="Акт">Акты</option>
+                  <option value="Накладная">Накладные</option>
+                  <option value="Спецификация">Спецификации</option>
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+
+              <div className="relative">
+                <input
+                  type="date"
+                  value={auditDate}
+                  onChange={(e) => setAuditDate(e.target.value)}
+                  className="px-4 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-200">
+                    <th className="text-left text-xs font-semibold text-slate-600 uppercase pb-3">Время</th>
+                    <th className="text-left text-xs font-semibold text-slate-600 uppercase pb-3">Пользователь</th>
+                    <th className="text-left text-xs font-semibold text-slate-600 uppercase pb-3">Действие</th>
+                    <th className="text-left text-xs font-semibold text-slate-600 uppercase pb-3">Документ</th>
+                    <th className="text-left text-xs font-semibold text-slate-600 uppercase pb-3">Детали</th>
+                    <th className="text-left text-xs font-semibold text-slate-600 uppercase pb-3">IP адрес</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAuditData.map((item, index) => (
+                    <tr key={item.id} className={index !== filteredAuditData.length - 1 ? "border-b border-slate-100" : ""}>
+                      <td className="py-3 text-sm text-slate-600">{item.time}</td>
+                      <td className="py-3 text-sm font-medium text-slate-900">{item.user}</td>
+                      <td className="py-3">
+                        <Badge
+                          variant={
+                            item.actionType === 'success' ? 'success' :
+                            item.actionType === 'error' ? 'error' :
+                            item.actionType === 'warning' ? 'warning' : 'info'
+                          }
+                          size="sm"
+                        >
+                          {item.action}
+                        </Badge>
+                      </td>
+                      <td className="py-3 text-sm text-slate-900">{item.document}</td>
+                      <td className="py-3 text-xs text-slate-600">{item.details}</td>
+                      <td className="py-3 text-xs text-slate-500 font-mono">{item.ip}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 15:15:08</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">AI Document Agent</td>
+                    <td className="py-3">
+                      <Badge variant="info" size="sm">Создано</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Накладная №1234</td>
+                    <td className="py-3 text-xs text-slate-600">Автоматическая классификация и создание документа</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">10.0.0.15</td>
+                  </tr>
+
+                  {/* Row 4 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 14:52:33</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">Сидоров П.К.</td>
+                    <td className="py-3">
+                      <Badge variant="success" size="sm">Согласовано</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Акт №567</td>
+                    <td className="py-3 text-xs text-slate-600">Начальник юридического отдела согласовал акт</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">192.168.1.89</td>
+                  </tr>
+
+                  {/* Row 5 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 14:45:19</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">Козлова Е.В.</td>
+                    <td className="py-3">
+                      <Badge variant="error" size="sm">Отклонено</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Договор №2024-455</td>
+                    <td className="py-3 text-xs text-slate-600">Отклонено с комментарием: неверные реквизиты контрагента</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">192.168.1.102</td>
+                  </tr>
+
+                  {/* Row 6 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 14:18:56</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">Иванов И.И.</td>
+                    <td className="py-3">
+                      <Badge variant="info" size="sm">Создано</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Счет №788</td>
+                    <td className="py-3 text-xs text-slate-600">Создан новый счет на оплату: сумма 890,000 сом</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">192.168.1.45</td>
+                  </tr>
+
+                  {/* Row 7 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 14:05:12</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">AI Workflow Agent</td>
+                    <td className="py-3">
+                      <Badge variant="warning" size="sm">Эскалация</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Договор №2024-453</td>
+                    <td className="py-3 text-xs text-slate-600">Автоматическая эскалация при превышении SLA на 2 часа</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">10.0.0.18</td>
+                  </tr>
+
+                  {/* Row 8 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 14:05:12</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">Петрова А.С.</td>
+                    <td className="py-3">
+                      <Badge variant="success" size="sm">Согласовано</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Спецификация №234</td>
+                    <td className="py-3 text-xs text-slate-600">Коммерческий директор согласовал спецификацию</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">192.168.1.67</td>
+                  </tr>
+
+                  {/* Row 9 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 13:58:27</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">AI Compliance Agent</td>
+                    <td className="py-3">
+                      <Badge variant="warning" size="sm">Проверка</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Договор №2024-456</td>
+                    <td className="py-3 text-xs text-slate-600">Автоматическая валидация реквизитов - пройдена</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">10.0.0.22</td>
+                  </tr>
+
+                  {/* Row 10 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 13:42:09</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">Сидоров П.К.</td>
+                    <td className="py-3">
+                      <Badge variant="info" size="sm">Создано</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Договор №2024-457</td>
+                    <td className="py-3 text-xs text-slate-600">Создан договор поставки на сумму 2,100,000 сом</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">192.168.1.89</td>
+                  </tr>
+
+                  {/* Row 11 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 13:25:33</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">Козлова Е.В.</td>
+                    <td className="py-3">
+                      <Badge variant="warning" size="sm">Изменено</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Накладная №1233</td>
+                    <td className="py-3 text-xs text-slate-600">Обновлены данные о количестве товара</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">192.168.1.102</td>
+                  </tr>
+
+                  {/* Row 12 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 13:12:45</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">AI Integration Agent</td>
+                    <td className="py-3">
+                      <Badge variant="info" size="sm">Синхронизация</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">47 документов</td>
+                    <td className="py-3 text-xs text-slate-600">Успешная синхронизация справочника с 1С</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">10.0.0.25</td>
+                  </tr>
+
+                  {/* Row 13 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 12:58:19</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">Иванов И.И.</td>
+                    <td className="py-3">
+                      <Badge variant="success" size="sm">Согласовано</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Счет №787</td>
+                    <td className="py-3 text-xs text-slate-600">Финансовый директор согласовал счет</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">192.168.1.45</td>
+                  </tr>
+
+                  {/* Row 14 */}
+                  <tr className="border-b border-slate-100">
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 12:43:52</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">Петрова А.С.</td>
+                    <td className="py-3">
+                      <Badge variant="error" size="sm">Удалено</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">Черновик договора</td>
+                    <td className="py-3 text-xs text-slate-600">Удален черновик (дубликат документа №2024-456)</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">192.168.1.67</td>
+                  </tr>
+
+                  {/* Row 15 */}
+                  <tr>
+                    <td className="py-3 text-sm text-slate-600">14.12.2024 12:28:07</td>
+                    <td className="py-3 text-sm font-medium text-slate-900">AI Document Agent</td>
+                    <td className="py-3">
+                      <Badge variant="info" size="sm">Обработано</Badge>
+                    </td>
+                    <td className="py-3 text-sm text-slate-900">15 документов</td>
+                    <td className="py-3 text-xs text-slate-600">Автоматическая обработка входящих документов</td>
+                    <td className="py-3 text-xs text-slate-500 font-mono">10.0.0.15</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="flex items-center justify-between mt-6 pt-4 border-t border-slate-200">
+              <p className="text-sm text-slate-600">Показано 1-15 из 12,456 записей</p>
+              <div className="flex items-center space-x-2">
+                <Button variant="outline" size="sm">←</Button>
+                <Button variant="primary" size="sm">1</Button>
+                <Button variant="outline" size="sm">2</Button>
+                <Button variant="outline" size="sm">3</Button>
+                <span className="text-sm text-slate-600">...</span>
+                <Button variant="outline" size="sm">831</Button>
+                <Button variant="outline" size="sm">→</Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </Layout>
+  );
+};
