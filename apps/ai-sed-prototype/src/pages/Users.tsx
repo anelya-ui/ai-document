@@ -145,64 +145,72 @@ export const Users: React.FC = () => {
       </div>
 
       {/* Metrics */}
-      <div className="grid grid-cols-4 gap-6 mb-6">
+      <div className="grid grid-cols-4 gap-4 mb-6">
         {/* Metric 1 - Total Users */}
-        <Card className="p-4">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
-              <PeopleOutlined sx={{ fontSize: 24 }} className="text-blue-600" />
+        <Card className="p-3">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+              <PeopleOutlined sx={{ fontSize: 20 }} className="text-blue-600" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-2xl font-bold text-slate-900">{totalUsers}</div>
+              <p className="text-xs text-slate-600">Всего пользователей</p>
             </div>
           </div>
-          <div className="text-3xl font-bold text-slate-900 mb-2">{totalUsers}</div>
-          <div className="flex items-center space-x-2 mb-1">
-            <TrendingUpOutlined sx={{ fontSize: 16 }} className="text-green-500" />
-            <span className="text-sm text-green-500 font-medium">+3 за месяц</span>
+          <div className="flex items-center space-x-1 mt-2 pl-[52px]">
+            <TrendingUpOutlined sx={{ fontSize: 14 }} className="text-green-500" />
+            <span className="text-xs text-green-500 font-medium">+3 за месяц</span>
           </div>
-          <p className="text-sm text-slate-600">Всего пользователей</p>
         </Card>
 
         {/* Metric 2 - Active */}
-        <Card className="p-4">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-lg bg-green-100 flex items-center justify-center">
-              <CheckCircleOutlined sx={{ fontSize: 24 }} className="text-green-600" />
+        <Card className="p-3">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center flex-shrink-0">
+              <CheckCircleOutlined sx={{ fontSize: 20 }} className="text-green-600" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-2xl font-bold text-slate-900">{activeUsers}</div>
+              <p className="text-xs text-slate-600">Активных</p>
             </div>
           </div>
-          <div className="text-3xl font-bold text-slate-900 mb-2">{activeUsers}</div>
-          <div className="flex items-center space-x-2 mb-1">
-            <TrendingUpOutlined sx={{ fontSize: 16 }} className="text-green-500" />
-            <span className="text-sm text-green-500 font-medium">+2 за неделю</span>
+          <div className="flex items-center space-x-1 mt-2 pl-[52px]">
+            <TrendingUpOutlined sx={{ fontSize: 14 }} className="text-green-500" />
+            <span className="text-xs text-green-500 font-medium">+2 за неделю</span>
           </div>
-          <p className="text-sm text-slate-600">Активных</p>
         </Card>
 
         {/* Metric 3 - Offline */}
-        <Card className="p-4">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-lg bg-red-100 flex items-center justify-center">
-              <PersonOffOutlined sx={{ fontSize: 24 }} className="text-red-600" />
+        <Card className="p-3">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center flex-shrink-0">
+              <PersonOffOutlined sx={{ fontSize: 20 }} className="text-red-600" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-2xl font-bold text-slate-900">{offlineUsers}</div>
+              <p className="text-xs text-slate-600">Оффлайн</p>
             </div>
           </div>
-          <div className="text-3xl font-bold text-slate-900 mb-2">{offlineUsers}</div>
-          <div className="flex items-center space-x-2 mb-1">
-            <TrendingUpOutlined sx={{ fontSize: 16 }} className="text-red-500 transform rotate-180" />
-            <span className="text-sm text-red-500 font-medium">-5 за неделю</span>
+          <div className="flex items-center space-x-1 mt-2 pl-[52px]">
+            <TrendingUpOutlined sx={{ fontSize: 14 }} className="text-red-500 transform rotate-180" />
+            <span className="text-xs text-red-500 font-medium">-5 за неделю</span>
           </div>
-          <p className="text-sm text-slate-600">Оффлайн</p>
         </Card>
 
         {/* Metric 4 - New */}
-        <Card className="p-4">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-lg bg-purple-100 flex items-center justify-center">
-              <PersonAddOutlined sx={{ fontSize: 24 }} className="text-purple-600" />
+        <Card className="p-3">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center flex-shrink-0">
+              <PersonAddOutlined sx={{ fontSize: 20 }} className="text-purple-600" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-2xl font-bold text-slate-900">{newUsers}</div>
+              <p className="text-xs text-slate-600">Новых</p>
             </div>
           </div>
-          <div className="text-3xl font-bold text-slate-900 mb-2">{newUsers}</div>
-          <div className="flex items-center space-x-2 mb-1">
-            <span className="text-sm text-slate-600">за неделю</span>
+          <div className="flex items-center space-x-1 mt-2 pl-[52px]">
+            <span className="text-xs text-slate-500">за неделю</span>
           </div>
-          <p className="text-sm text-slate-600">Новых</p>
         </Card>
       </div>
 
